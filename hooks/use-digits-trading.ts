@@ -12,6 +12,7 @@ import type {
   ProposalParams,
   DurationLimits,
   BuyResult,
+  DerivAccount,
 } from '@deriv/core';
 import { useBaseTrading } from '@/hooks/use-base-trading';
 import type { UseBaseTradingParams } from '@/hooks/use-base-trading';
@@ -46,6 +47,11 @@ interface UseDigitsTradingReturn {
   defaultStake: number;
   proposal: ProposalInfo | null;
   isProposalLoading: boolean;
+  isProposalError: boolean;
+  /** True when the current stake is below the proposal's minimum stake. */
+  stakeBelowMin: boolean;
+  /** The account currency used for the active proposal (e.g. "USD"). */
+  currency: string;
   buyContract: () => Promise<void>;
   isBuying: boolean;
   buyResult: BuyResult | null;
@@ -59,9 +65,14 @@ interface UseDigitsTradingReturn {
   clearSellError: () => void;
 }
 
-export type UseDigitsTradingParams = Pick<UseBaseTradingParams, 'ws' | 'isConnected' | 'isExhausted' | 'isAuthenticated' | 'onAuthWSFailed'>;
+export type UseDigitsTradingParams = Pick<UseBaseTradingParams, 'ws' | 'isConnected' | 'isExhausted' | 'isAuthenticated' | 'onAuthWSFailed'> & {
+  /** The active authenticated account — used to read the trading currency so
+   * proposals are requested in the account's real currency instead of a
+   * hardcoded value. Falls back to 'USD' when no account is available. */
+  activeAccount?: DerivAccount | null;
+};
 
-export function useDigitsTrading({ ws, isConnected, isExhausted, isAuthenticated, onAuthWSFailed }: UseDigitsTradingParams): UseDigitsTradingReturn {
+export function useDigitsTrading({ ws, isConnected, isExhausted, isAuthenticated, onAuthWSFailed, activeAccount }: UseDigitsTradingParams): UseDigitsTradingReturn {
   const {
     ws: tradingWs,
     isConnected: tradingIsConnected,
@@ -130,6 +141,12 @@ export function useDigitsTrading({ ws, isConnected, isExhausted, isAuthenticated
     clearBuyResult,
   } = useBuy(tradingWs, tradingIsConnected);
 
+  // The currency the account actually trades in. Reading this from the active
+  // account (instead of hardcoding 'USD') ensures proposals are priced in the
+  // correct currency for demo/real accounts in non-USD currencies (e.g. EUR,
+  // GBP, BTC). Falls back to 'USD' only when no account is loaded yet.
+  const currency = activeAccount?.currency || 'USD';
+
   // Null out params while a buy is in-flight — forces useProposal to unsubscribe
   // the consumed proposal ID. When isBuying flips back to false, the memo returns
   // real params and useProposal re-subscribes to get a fresh proposal.
@@ -147,12 +164,22 @@ export function useDigitsTrading({ ws, isConnected, isExhausted, isAuthenticated
       duration,
       durationUnit: 't',
       basis: 'stake' as const,
-      currency: 'USD',
+      currency,
       ...(needsBarrier ? { barrier: selectedDigit } : {}),
     };
-  }, [activeSymbol, contractMode, stake, duration, selectedDigit, isBuying]);
+  }, [activeSymbol, contractMode, stake, duration, selectedDigit, isBuying, currency]);
 
-  const { proposal } = useProposal(tradingWs, tradingIsConnected, proposalParams);
+  const { proposal, error: proposalError } = useProposal(tradingWs, tradingIsConnected, proposalParams);
+
+  // Client-side minStake enforcement: when the proposal stream has reported a
+  // minimum stake and the entered stake falls below it, the buy button should
+  // be disabled (the server would reject the buy anyway, but failing early
+  // gives the user clearer feedback).
+  const stakeNum = parseFloat(stake);
+  const stakeBelowMin = useMemo(
+    () => proposal !== null && proposal.minStake > 0 && stakeNum > 0 && stakeNum < proposal.minStake,
+    [proposal, stakeNum]
+  );
 
   const buyContract = useCallback(async () => {
     if (proposal) {
@@ -185,7 +212,10 @@ export function useDigitsTrading({ ws, isConnected, isExhausted, isAuthenticated
     durationLimits,
     defaultStake,
     proposal,
-    isProposalLoading: isConnected && proposalParams !== null && proposal === null,
+    isProposalLoading: isConnected && proposalParams !== null && proposal === null && !proposalError,
+    isProposalError: isConnected && proposalParams !== null && proposal === null && proposalError,
+    stakeBelowMin,
+    currency,
     buyContract,
     isBuying,
     buyResult,

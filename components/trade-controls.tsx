@@ -29,6 +29,12 @@ interface TradeControlsProps {
   durationLimits: DurationLimits;
   proposal: ProposalInfo | null;
   isProposalLoading: boolean;
+  /** True when the proposal subscription rejected — show an error, not a spinner. */
+  isProposalError?: boolean;
+  /** True when the entered stake is below the proposal's minStake. */
+  stakeBelowMin?: boolean;
+  /** Account currency code for display labels (e.g. "USD"). */
+  currency?: string;
   onBuy: () => void;
   isBuying: boolean;
   buyResult: BuyResult | null;
@@ -86,6 +92,9 @@ export function TradeControls({
   durationLimits,
   proposal,
   isProposalLoading,
+  isProposalError,
+  stakeBelowMin,
+  currency = 'USD',
   onBuy,
   isBuying,
   buyResult,
@@ -103,7 +112,7 @@ export function TradeControls({
   useEffect(() => {
     if (buyResult) {
       toast.success('Contract Purchased', {
-        description: `Buy price: ${buyResult.buyPrice.toFixed(2)} USD | Payout: ${buyResult.payout.toFixed(2)} USD | Balance: ${buyResult.balanceAfter.toFixed(2)} USD`,
+        description: `Buy price: ${buyResult.buyPrice.toFixed(2)} ${currency} | Payout: ${buyResult.payout.toFixed(2)} ${currency} | Balance: ${buyResult.balanceAfter.toFixed(2)} ${currency}`,
       });
       onClearBuyResult();
     }
@@ -191,7 +200,7 @@ export function TradeControls({
               <Skeleton className="h-4 w-24" />
             ) : (
               <span className="text-sm font-bold text-foreground">
-                {proposal!.payout.toFixed(2)} USD
+                {proposal!.payout.toFixed(2)} {currency}
               </span>
             )}
           </div>
@@ -200,16 +209,28 @@ export function TradeControls({
 
       {/* Buy button — fixed above footer on mobile, inline on desktop */}
       <div className="max-lg:fixed max-lg:bottom-[calc(env(safe-area-inset-bottom)+2.5rem)] max-lg:left-3 max-lg:right-3 lg:static">
+        {stakeBelowMin && proposal && (
+          <p className="text-xs text-destructive text-center mb-1.5">
+            Minimum stake is {proposal.minStake.toFixed(2)} {currency}
+          </p>
+        )}
+        {isProposalError && (
+          <p className="text-xs text-destructive text-center mb-1.5">
+            Couldn't load a price for this contract. Try adjusting the stake or duration.
+          </p>
+        )}
         <Button
           className="w-full h-10 rounded-full px-6 sm:h-11 sm:px-8"
-          disabled={!isConnected || !proposal || isBuying}
+          disabled={!isConnected || !proposal || isBuying || stakeBelowMin}
           onClick={onBuy}
         >
           {isBuying
             ? 'Purchasing...'
             : proposal
-              ? `Buy @ ${proposal.askPrice.toFixed(2)} USD`
-              : 'Buy Contract'}
+              ? `Buy @ ${proposal.askPrice.toFixed(2)} ${currency}`
+              : isProposalError
+                ? 'Unavailable'
+                : 'Buy Contract'}
         </Button>
       </div>
 

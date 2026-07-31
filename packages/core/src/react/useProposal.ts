@@ -6,6 +6,11 @@ import type { ProposalResponse, ProposalInfo, ProposalParams } from '../types';
 
 interface UseProposalReturn {
   proposal: ProposalInfo | null;
+  /** True when the proposal subscription rejected (e.g. InvalidAmount,
+   * InsufficientBalance). Lets callers distinguish a pending load from a
+   * hard error so the UI can stop showing a perpetual spinner and surface
+   * the problem instead. */
+  error: boolean;
 }
 
 export function useProposal(
@@ -14,6 +19,7 @@ export function useProposal(
   params: ProposalParams | null
 ): UseProposalReturn {
   const [proposal, setProposal] = useState<ProposalInfo | null>(null);
+  const [error, setError] = useState(false);
   const unsubRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -28,6 +34,7 @@ export function useProposal(
     }
 
     let cancelled = false;
+    setError(false);
 
     const payload: Record<string, unknown> = {
       proposal: 1,
@@ -69,12 +76,16 @@ export function useProposal(
         unsubRef.current = sub.unsubscribe;
       }
     }).catch(() => {
-      if (!cancelled) setProposal(null);
+      if (!cancelled) {
+        setProposal(null);
+        setError(true);
+      }
     });
 
     return () => {
       cancelled = true;
       setProposal(null);
+      setError(false);
       if (unsubRef.current) {
         unsubRef.current();
         unsubRef.current = null;
@@ -83,5 +94,5 @@ export function useProposal(
   // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally using individual param fields to avoid re-subscribing on object reference changes
   }, [ws, isConnected, params?.contractType, params?.symbol, params?.amount, params?.duration, params?.durationUnit, params?.barrier, params?.basis, params?.currency, params?.dateExpiry]);
 
-  return { proposal };
+  return { proposal, error };
 }

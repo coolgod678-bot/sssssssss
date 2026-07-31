@@ -70,6 +70,9 @@ export interface DigitsViewProps {
   durationLimits: DurationLimits;
   proposal: ProposalInfo | null;
   isProposalLoading: boolean;
+  isProposalError?: boolean;
+  stakeBelowMin?: boolean;
+  currency?: string;
   buyContract: () => Promise<void>;
   isBuying: boolean;
   buyResult: BuyResult | null;
@@ -128,6 +131,9 @@ export function DigitsView({
   durationLimits,
   proposal,
   isProposalLoading,
+  isProposalError,
+  stakeBelowMin,
+  currency,
   buyContract,
   isBuying,
   buyResult,
@@ -216,6 +222,9 @@ export function DigitsView({
         durationLimits={durationLimits}
         proposal={proposal}
         isProposalLoading={isProposalLoading}
+        isProposalError={isProposalError}
+        stakeBelowMin={stakeBelowMin}
+        currency={currency}
         onBuy={buyContract}
         isBuying={isBuying}
         buyResult={buyResult}
@@ -351,6 +360,9 @@ export function DigitsView({
                           durationLimits={durationLimits}
                           proposal={proposal}
                           isProposalLoading={isProposalLoading}
+                          isProposalError={isProposalError}
+                          stakeBelowMin={stakeBelowMin}
+                          currency={currency}
                           onBuy={buyContract}
                           isBuying={isBuying}
                           buyResult={buyResult}

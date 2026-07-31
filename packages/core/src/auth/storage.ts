@@ -20,7 +20,13 @@ export function getCSRFToken(): string | null {
   const raw = sessionStorage.getItem(CSRF_TOKEN_KEY);
   if (!raw) return null;
 
-  const stored: StoredCSRFToken = JSON.parse(raw);
+  let stored: StoredCSRFToken;
+  try {
+    stored = JSON.parse(raw);
+  } catch {
+    clearCSRFToken();
+    return null;
+  }
   if (Date.now() - stored.createdAt > TOKEN_MAX_AGE_MS) {
     clearCSRFToken();
     return null;
@@ -43,7 +49,13 @@ export function getCodeVerifier(): string | null {
   const raw = sessionStorage.getItem(CODE_VERIFIER_KEY);
   if (!raw) return null;
 
-  const stored: StoredCodeVerifier = JSON.parse(raw);
+  let stored: StoredCodeVerifier;
+  try {
+    stored = JSON.parse(raw);
+  } catch {
+    clearCodeVerifier();
+    return null;
+  }
   if (Date.now() - stored.createdAt > TOKEN_MAX_AGE_MS) {
     clearCodeVerifier();
     return null;
@@ -65,7 +77,13 @@ export function getAuthInfo(): AuthInfo | null {
   const raw = localStorage.getItem(AUTH_INFO_KEY);
   if (!raw) return null;
 
-  const authInfo: AuthInfo = JSON.parse(raw);
+  let authInfo: AuthInfo;
+  try {
+    authInfo = JSON.parse(raw);
+  } catch {
+    clearAuthInfo();
+    return null;
+  }
   if (authInfo.expires_at && Date.now() > authInfo.expires_at * 1000) {
     return null; // Token expired
   }
@@ -85,7 +103,12 @@ export function storeDerivAccounts(accounts: DerivAccount[]): void {
 export function getDerivAccounts(): DerivAccount[] | null {
   const raw = localStorage.getItem(DERIV_ACCOUNTS_KEY);
   if (!raw) return null;
-  return JSON.parse(raw);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    clearDerivAccounts();
+    return null;
+  }
 }
 
 export function clearDerivAccounts(): void {

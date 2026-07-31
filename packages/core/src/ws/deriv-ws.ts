@@ -95,8 +95,13 @@ export class DerivWS {
       };
 
       this.ws.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-        this.handleMessage(data);
+        try {
+          const data = JSON.parse(event.data);
+          this.handleMessage(data);
+        } catch {
+          // Malformed frame from the server — ignore rather than crash the
+          // connection's message handler (which would kill all subscriptions).
+        }
       };
 
       this.ws.onerror = () => {

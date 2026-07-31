@@ -103,11 +103,11 @@ export function useTicks(
         unsubscribeRef.current();
         unsubscribeRef.current = null;
       }
-      // Send forget_all for ticks so the server clears the stream before the
-      // next mount re-subscribes — prevents AlreadySubscribed on navigation.
-      if (ws?.isConnected) {
-        ws.send({ forget_all: 'ticks' }).catch(() => {});
-      }
+      // NOTE: We intentionally do NOT send `forget_all: 'ticks'` here.
+      // `unsubscribeRef.current()` already issues a per-subscription `forget`
+      // for this hook's specific subscription id. A blanket `forget_all: 'ticks'`
+      // would tear down *every* tick subscription app-wide, including those from
+      // other mounted hooks, causing them to silently stop receiving data.
     };
   }, [ws, isConnected, activeSymbol, tickCount, pipSizeFromPip]);
 

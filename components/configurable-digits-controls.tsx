@@ -135,6 +135,12 @@ export interface ConfigurableDigitsControlsProps {
   durationLimits: DurationLimits;
   proposal: ProposalInfo | null;
   isProposalLoading: boolean;
+  /** True when the proposal subscription rejected — show an error, not a spinner. */
+  isProposalError?: boolean;
+  /** True when the entered stake is below the proposal's minStake. */
+  stakeBelowMin?: boolean;
+  /** Account currency code for display labels (e.g. "USD"). */
+  currency?: string;
   onBuy: () => void;
   isBuying: boolean;
   buyResult: BuyResult | null;
@@ -178,6 +184,9 @@ export function ConfigurableDigitsControls(props: ConfigurableDigitsControlsProp
     durationLimits,
     proposal,
     isProposalLoading,
+    isProposalError,
+    stakeBelowMin,
+    currency = 'USD',
     onBuy,
     isBuying,
     buyResult,
@@ -220,7 +229,7 @@ export function ConfigurableDigitsControls(props: ConfigurableDigitsControlsProp
   useEffect(() => {
     if (buyResult) {
       toast.success('Contract Purchased', {
-        description: `Buy price: ${buyResult.buyPrice.toFixed(2)} USD | Payout: ${buyResult.payout.toFixed(2)} USD | Balance: ${buyResult.balanceAfter.toFixed(2)} USD`,
+        description: `Buy price: ${buyResult.buyPrice.toFixed(2)} ${currency} | Payout: ${buyResult.payout.toFixed(2)} ${currency} | Balance: ${buyResult.balanceAfter.toFixed(2)} ${currency}`,
       });
       onClearBuyResult();
     }
@@ -690,7 +699,7 @@ export function ConfigurableDigitsControls(props: ConfigurableDigitsControlsProp
         isProposalLoading ? (
           <Skeleton className="h-4 w-24" />
         ) : (
-          <span className="text-sm font-bold text-foreground">{proposal!.payout.toFixed(2)} USD</span>
+          <span className="text-sm font-bold text-foreground">{proposal!.payout.toFixed(2)} {currency}</span>
         )
       ) : null;
 
@@ -760,12 +769,14 @@ export function ConfigurableDigitsControls(props: ConfigurableDigitsControlsProp
   // ── Buy (3 styles, themed) ──────────────────────────────────────────────
   // Real control = the <Button>.
   const renderBuy = () => {
-    const disabled = !isConnected || !proposal || isBuying;
+    const disabled = !isConnected || !proposal || isBuying || stakeBelowMin;
     const label = isBuying
       ? 'Purchasing...'
       : proposal
-        ? `Buy @ ${proposal.askPrice.toFixed(2)} USD`
-        : 'Buy Contract';
+        ? `Buy @ ${proposal.askPrice.toFixed(2)} ${currency}`
+        : isProposalError
+          ? 'Unavailable'
+          : 'Buy Contract';
 
     const variants: Record<StyleVariant, () => React.ReactNode> = {
       // a — pill (current)

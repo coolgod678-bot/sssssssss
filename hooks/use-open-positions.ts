@@ -48,8 +48,9 @@ export function useOpenPositions(
   const [positions, setPositions] = useState<OpenPosition[]>([]);
   // Track pending removal timers keyed by contract_id
   const removalTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
-  // Track whether we have an active subscription so we can forget_all on cleanup
-  const isSubscribedRef = useRef(false);
+  // True once we have *initiated* the proposal_open_contract send — used to
+  // guarantee forget_all runs on cleanup even if the send hasn't resolved yet.
+  const subInitiatedRef = useRef(false);
 
   const scheduleRemoval = useCallback((contractId: number) => {
     // Cancel any existing timer for this contract first
@@ -97,8 +98,8 @@ export function useOpenPositions(
 
     // Kick off subscription — server sends one message per open contract,
     // each with its own subscription.id for live updates.
+    subInitiatedRef.current = true;
     ws.send({ proposal_open_contract: 1, subscribe: 1 })
-      .then(() => { isSubscribedRef.current = true; })
       .catch(() => {});
 
     return () => {
@@ -109,10 +110,14 @@ export function useOpenPositions(
       setPositions([]);
       // Cancel all open-contract streams on the server so the next mount
       // can re-subscribe without hitting AlreadySubscribed.
-      if (isSubscribedRef.current && ws.isConnected) {
+      //
+      // We gate on `subInitiatedRef` (set synchronously before the send) rather
+      // than on whether the send *resolved*, so a rapid unmount before the
+      // promise settles still cleans up the (pending or live) subscription.
+      if (subInitiatedRef.current && ws.isConnected) {
         ws.send({ forget_all: 'proposal_open_contract' }).catch(() => {});
       }
-      isSubscribedRef.current = false;
+      subInitiatedRef.current = false;
     };
   }, [ws, isConnected, isAuthenticated, scheduleRemoval]);
 

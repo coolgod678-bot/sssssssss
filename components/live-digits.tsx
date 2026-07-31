@@ -44,6 +44,7 @@ export function LiveDigits({
     isExhausted,
     isAuthenticated: !!auth.wsUrl,
     onAuthWSFailed: logout,
+    activeAccount,
   });
 
   return (
@@ -80,6 +81,9 @@ export function LiveDigits({
       durationLimits={trading.durationLimits}
       proposal={trading.proposal}
       isProposalLoading={trading.isProposalLoading}
+      isProposalError={trading.isProposalError}
+      stakeBelowMin={trading.stakeBelowMin}
+      currency={trading.currency}
       buyContract={trading.buyContract}
       isBuying={trading.isBuying}
       buyResult={trading.buyResult}
